@@ -7,7 +7,33 @@
 
 ## Wii port
 
-This fork adds a native Nintendo Wii build: GX renderer, full sound and music, 60 fps. See [docs/WII.md](docs/WII.md) for how to build and install it, and how the port works.
+This fork adds a native **Nintendo Wii** build of 3SX: GX renderer, full sound and music, 60 fps. You need your own PS2 copy of the game; no game data is included.
+
+### Build
+
+1. Install [devkitPro](https://devkitpro.org/wiki/Getting_Started), then the Wii tools:
+
+    ```bash
+    sudo dkp-pacman -S wii-dev ppc-zlib
+    ```
+
+2. Clone and build:
+
+    ```bash
+    git clone https://github.com/astro-plane/3sx-Wii
+    cd 3sx-Wii
+    make -f Makefile.wii -j8
+    ```
+
+    This makes `build-wii/boot.dol`. `make -f Makefile.wii dist` also packs `build-wii/3sx-wii.zip`, ready to unzip onto an SD card.
+
+### Install
+
+1. Unzip `3sx-wii.zip` (from the build or the [Releases](https://github.com/astro-plane/3sx-Wii/releases) page) to the root of your SD card.
+2. Copy `THIRD/SF33RD.AFS` from your PS2 disc to `sd:/cps2/3sx/SF33RD.AFS`.
+3. Start **3SX** from the Homebrew Channel or the Astro Arcade launcher.
+
+Controls, what works, and a full write-up of how the port works are in [docs/WII.md](docs/WII.md).
 
 ## Documentation
 
@@ -15,6 +41,8 @@ All documentation (including the build guide) can be found in [docs](docs) folde
 
 
 ## Acknowledgments
+
+The Wii port is built on the work of the [3SX](https://github.com/crowded-street/3sx) team at Crowded Street, and in particular on 3SX's **PSP port** (`src/platform/app/psp`, `src/platform/video/psp`). The Wii renderer started from the PSP renderer, and the Wii app loop, file streaming and 16 KB-per-frame loading scheme started from the PSP driver. Thanks also to [devkitPro](https://devkitpro.org) for devkitPPC, libogc and libfat.
 
 This project uses:
 - [GekkoNet](https://github.com/HeatXD/GekkoNet) for P2P rollback netcode

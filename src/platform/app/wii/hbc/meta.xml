@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<app version="1">
+  <name>3SX</name>
+  <coder>3SX contributors, Wii port by astro-plane</coder>
+  <version>1.0</version>
+  <short_description>Street Fighter III: 3rd Strike</short_description>
+  <long_description>Native Wii port of 3SX (Street Fighter III: 3rd Strike). Needs SF33RD.AFS from your own PS2 disc in sd:/cps2/3sx/.</long_description>
+</app>

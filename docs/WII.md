@@ -9,6 +9,7 @@ It was made for the Astro Arcade launcher (a Wii front end for native arcade por
 
 ## Contents
 
+- [Credits](#credits)
 - [Building](#building)
 - [Installing on the SD card](#installing-on-the-sd-card)
 - [Controls](#controls)
@@ -16,6 +17,10 @@ It was made for the Astro Arcade launcher (a Wii front end for native arcade por
 - [How the port works](#how-the-port-works)
 - [Debugging and the log](#debugging-and-the-log)
 - [Source layout](#source-layout)
+
+## Credits
+
+The Wii port builds on [3SX](https://github.com/crowded-street/3sx) by Crowded Street, and especially on its PSP port: the Wii renderer was written from the PSP renderer (`src/platform/video/psp`), and the app driver and file streaming from the PSP app driver (`src/platform/app/psp`). Toolchain and libraries: devkitPro's devkitPPC, libogc and libfat.
 
 ## Building
 
@@ -39,15 +44,14 @@ From the repository root:
 make -f Makefile.wii
 ```
 
-The output is `build-wii/boot.dol` (and `build-wii/3sx.elf` with debug symbols). A parallel build works too: `make -f Makefile.wii -j8`. `make -f Makefile.wii clean` removes `build-wii/`.
+The output is `build-wii/boot.dol` (and `build-wii/3sx.elf` with debug symbols). `make -f Makefile.wii dist` also packs `build-wii/3sx-wii.zip` (`apps/3sx/boot.dol`, `apps/3sx/meta.xml`, `cps2/3sx/assets/`), ready to unzip onto an SD card; that's the file for the Releases page. A parallel build works too: `make -f Makefile.wii -j8`. `make -f Makefile.wii clean` removes `build-wii/`.
 
 The Wii build doesn't use CMake or SDL. `Makefile.wii` compiles every C file under `src/` except the PC, PSP, ImGui, netplay and test code, and the few port files that the Wii replaces (see `EXCLUDE_DIRS` / `EXCLUDE_FILES` at the top of the Makefile).
 
 ## Installing on the SD card
 
-1. Copy `build-wii/boot.dol` to `sd:/apps/3sx/boot.dol`. To launch from the Homebrew Channel, add a `meta.xml` (and `icon.png`) in the same folder.
-2. Copy `SF33RD.AFS` from the root of your PS2 disc to `sd:/cps2/3sx/SF33RD.AFS`. It's about 640 MB.
-3. Copy the repository's `assets/` folder to `sd:/cps2/3sx/assets/` (button glyphs for the input display).
+1. Unzip `3sx-wii.zip` to the root of the SD card. Or by hand: copy `build-wii/boot.dol` and `src/platform/app/wii/hbc/meta.xml` to `sd:/apps/3sx/`, and the repository's `assets/` folder to `sd:/cps2/3sx/assets/` (button glyphs for the input display).
+2. Copy `THIRD/SF33RD.AFS` from your PS2 disc to `sd:/cps2/3sx/SF33RD.AFS`. It's about 640 MB.
 
 ```
 sd:/

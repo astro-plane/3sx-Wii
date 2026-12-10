@@ -41,6 +41,7 @@ GAME_C  := $(filter-out $(FILTER),$(ALL_C))
 OBJS    := $(patsubst %.c,$(OUT)/%.o,$(GAME_C)) $(OUT)/mem2_c.o $(OUT)/wii_input.o
 
 all: $(OUT)/boot.dol
+.PHONY: all dist clean
 $(OUT)/%.o: %.c
 	@mkdir -p $(dir $@) && echo CC $(notdir $<) && $(CC) $(CFLAGS) -MMD -c $< -o $@
 $(OUT)/mem2_c.o: $(MEM2_SRC)
@@ -51,6 +52,14 @@ $(OUT)/3sx.elf: $(OBJS)
 	@echo LINK && $(CXX) $(LDFLAGS) $(OBJS) $(LIBS) -o $@
 $(OUT)/boot.dol: $(OUT)/3sx.elf
 	@$(ELF2DOL) $< $@ && ls -l $@
+# SD card zip for releases: apps/3sx (boot.dol, meta.xml) and cps2/3sx/assets. No game data.
+dist: $(OUT)/boot.dol
+	rm -rf $(OUT)/dist $(OUT)/3sx-wii.zip
+	mkdir -p $(OUT)/dist/apps/3sx $(OUT)/dist/cps2/3sx
+	cp $(OUT)/boot.dol $(SRC)/platform/app/wii/hbc/meta.xml $(OUT)/dist/apps/3sx/
+	cp -R assets $(OUT)/dist/cps2/3sx/assets
+	cd $(OUT)/dist && zip -qr ../3sx-wii.zip apps cps2
+	@ls -l $(OUT)/3sx-wii.zip
 clean:
 	rm -rf $(OUT)
 -include $(shell find $(OUT) -name '*.d' 2>/dev/null)
