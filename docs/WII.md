@@ -51,7 +51,7 @@ The Wii build doesn't use CMake or SDL. `Makefile.wii` compiles every C file und
 ## Installing on the SD card
 
 1. Unzip `3sx-wii.zip` to the root of the SD card. Or by hand: copy `build-wii/boot.dol` and `src/platform/app/wii/hbc/meta.xml` to `sd:/apps/3sx/`, and the repository's `assets/` folder to `sd:/cps2/3sx/assets/` (button glyphs for the input display).
-2. Copy `THIRD/SF33RD.AFS` from your PS2 disc to `sd:/cps2/3sx/SF33RD.AFS`. It's about 640 MB.
+2. Copy `THIRD/SF33RD.AFS` from your PS2 disc to `sd:/cps2/3sx/SF33RD.AFS`. Tested disc: Japanese release, **SLPM-65621** (`SF33RD.AFS` 642,492,416 bytes, MD5 `cc788f2ba398c7e464736f4b6d00bc82`). Other releases are untested.
 
 ```
 sd:/

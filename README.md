@@ -29,6 +29,22 @@ This fork adds a native **Nintendo Wii** build of 3SX: GX renderer, full sound a
 
 ### Install
 
+#### Game data you need
+
+The port reads the game's data archive, `SF33RD.AFS`, from the PS2 disc. It was made and tested with this disc:
+
+| | |
+|---|---|
+| Game | *Street Fighter III: 3rd Strike – Fight for the Future* (PlayStation 2, **Japan**) |
+| Serial | **SLPM-65621** |
+| Disc image name (Redump) | `Street Fighter III - 3rd Strike - Fight for the Future (Japan).iso` |
+| File to copy | `THIRD/SF33RD.AFS` from the disc |
+| Size | 642,492,416 bytes |
+| MD5 | `cc788f2ba398c7e464736f4b6d00bc82` |
+
+Other releases (USA, Europe, the *Street Fighter Anniversary Collection*) are **untested** on Wii; if your `SF33RD.AFS` has a different size or MD5 it may not work. To get the file, open your own disc image (7-Zip, or mount it on macOS) and copy `THIRD/SF33RD.AFS` out. Check it with `md5 SF33RD.AFS` (macOS) or `md5sum SF33RD.AFS` (Linux).
+
+
 1. Unzip `3sx-wii.zip` (from the build or the [Releases](https://github.com/astro-plane/3sx-Wii/releases) page) to the root of your SD card.
 2. Copy `THIRD/SF33RD.AFS` from your PS2 disc to `sd:/cps2/3sx/SF33RD.AFS`.
 3. Start **3SX** from the Homebrew Channel or the Astro Arcade launcher.
