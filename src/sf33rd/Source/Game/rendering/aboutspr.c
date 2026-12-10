@@ -4,6 +4,7 @@
  */
 
 #include "sf33rd/Source/Game/rendering/aboutspr.h"
+#include <SDL3/SDL.h>
 #include "common.h"
 #include "sf33rd/AcrSDK/ps2/foundaps2.h"
 #include "sf33rd/Source/Game/effect/effect.h"
@@ -283,6 +284,14 @@ void Mtrans_use_trans_mode(WORK* wk, s16 bsy) {
     }
 
     wk->current_colcd &= 0x1FF;
+#if CRS_APP_DRIVER_WII
+    {
+        extern int g_wii_drawtrace;
+        if (g_wii_drawtrace)
+            SDL_Log("[OBJ] obj mts=%d mode=%d cg=%u pos=(%d,%d) disp=%d", (int)wk->my_mts, (int)mts[wk->my_mts].mode,
+                    (unsigned)wk->cg_number, (int)wk->position_x, (int)wk->position_y, (int)wk->disp_flag);
+    }
+#endif
 
     switch (mts[wk->my_mts].mode) {
     case 17:
@@ -355,6 +364,16 @@ s16 exchange_current_colcd(WORK* wk) {
 }
 
 s32 sort_push_request(WORK* wk) {
+#if CRS_APP_DRIVER_WII
+    {
+        extern int g_wii_drawtrace;
+        static int n;
+        if (g_wii_drawtrace && n++ < 60)
+            SDL_Log("[OBJ] push id=%d wid=%d mts=%d disp=%d cg=%u pos=(%d,%d)", (int)wk->id, (int)wk->work_id,
+                    (int)wk->my_mts, (int)wk->disp_flag, (unsigned)wk->cg_number, (int)wk->position_x,
+                    (int)wk->position_y);
+    }
+#endif
     if (wk->my_mts == 0) {
         return 0;
     }
@@ -436,6 +455,25 @@ s32 sort_push_request3(WORK* wk) {
 }
 
 s32 sort_push_request4(WORK* wk) {
+#if CRS_APP_DRIVER_WII
+    {
+        extern int g_wii_drawtrace;
+        static int n;
+        if (g_wii_drawtrace && n++ < 80)
+            SDL_Log("[OBJ] push4 id=%d mts=%d disp=%d cg=%u pos=(%d,%d) rno=%d ci=%d", (int)wk->id, (int)wk->my_mts,
+                    (int)wk->disp_flag, (unsigned)wk->cg_number, (int)wk->position_x, (int)wk->position_y,
+                    (int)wk->routine_no[0], (int)wk->char_index);
+        static int m;
+        if (g_wii_drawtrace && m++ < 8) {
+            const u32* a = wk->set_char_ad;
+            SDL_Log("[OBJ]   cgd=%d ctr=%d type=%d cgix=%d next=%d koc=%d tbl13=0x%x ad=%p w[-2..3]=%08x %08x %08x %08x %08x %08x",
+                    (int)wk->cgd_type, (int)wk->cg_ctr, (int)wk->cg_type, (int)wk->cg_ix, (int)wk->cg_next_ix,
+                    (int)wk->now_koc, wk->char_table[0] ? (unsigned)wk->char_table[0][13] : 0u, (const void*)a,
+                    a ? (unsigned)a[-2] : 0u, a ? (unsigned)a[-1] : 0u, a ? (unsigned)a[0] : 0u,
+                    a ? (unsigned)a[1] : 0u, a ? (unsigned)a[2] : 0u, a ? (unsigned)a[3] : 0u);
+        }
+    }
+#endif
     if (wk->my_mts == 0) {
         return 0;
     }

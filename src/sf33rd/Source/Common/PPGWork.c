@@ -196,7 +196,7 @@ void ppgPurgeTextureFromVRAM(Texture* tex) {
     s32 th;
 
     for (i = 0; i < tex->total; i++) {
-        th = tex->handle[i].b16[0];
+        th = tex->handle[i].b16[TH16(0)];
         if (th != 0) {
             // TODO do something here?
         }

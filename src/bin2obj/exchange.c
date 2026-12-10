@@ -98,3 +98,29 @@ u32 D_00475854[] = { 0x1000000, 0x2000200, 0x4000400, 0x4000400, 0x3000300, 0x30
 
 u32 D_0047589C[] = { 0x1000000, 0x2000200, 0x4000400, 0x4000400, 0x3000300, 0x3000300, 0x5000500, 0x5000500, 0x1000100,
                      0x1000100, 0x2000200, 0x2000200, 0x4000400, 0x4000400, 0x5000500, 0x5000500, 0x100,     0 };
+
+#if __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+// These tables were generated from little-endian bytes as u32 literals but are read as 16-bit (or 8-bit) arrays.
+// On big-endian the halves (or bytes) of each word are in the wrong order: put them back once at startup.
+static void wii_rot16(u32* a, unsigned n) { for (unsigned i = 0; i < n; i++) a[i] = (a[i] << 16) | (a[i] >> 16); }
+static void wii_bswap(u32* a, unsigned n) { for (unsigned i = 0; i < n; i++) a[i] = __builtin_bswap32(a[i]); }
+#define WII_ROT16(arr) wii_rot16(arr, sizeof(arr) / sizeof(arr[0]))
+#define WII_BSWAP(arr) wii_bswap(arr, sizeof(arr) / sizeof(arr[0]))
+
+void Wii_FixupExchangeTables(void) { // POWER / KOATT: s16 arrays
+    WII_ROT16(D_00475448);
+    WII_ROT16(D_004754C8);
+    WII_ROT16(D_00475508);
+    WII_ROT16(D_004755CC);
+    WII_ROT16(D_00475614);
+    WII_ROT16(D_0047565C);
+    WII_ROT16(D_004756A4);
+    WII_ROT16(D_004756EC);
+    WII_ROT16(D_00475734);
+    WII_ROT16(D_0047577C);
+    WII_ROT16(D_004757C4);
+    WII_ROT16(D_0047580C);
+    WII_ROT16(D_00475854);
+    WII_ROT16(D_0047589C);
+}
+#endif

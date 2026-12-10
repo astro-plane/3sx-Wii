@@ -30,6 +30,13 @@ void fatal_error(const char* fmt, ...) {
 
     va_end(args);
 
+#if CRS_APP_DRIVER_WII
+    {
+        extern void Wii_LogShutdown(void);
+        Wii_LogShutdown();
+    }
+#endif
+
 #if __APPLE__ || linux
     void* buffer[BACKTRACE_MAX];
 

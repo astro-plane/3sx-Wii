@@ -170,6 +170,17 @@ void q_ldreq_color_data(LoadRequest* curr) {
     }
 }
 
+// Big-endian port: palette files (types 1-3) are arrays of little-endian u16; the loader reports their type.
+int Wii_ColorFileType(int fnum) {
+    int i;
+    for (i = 0; i < 195; i++) {
+        if (color_file[i].apfn == fnum) {
+            return color_file[i].type;
+        }
+    }
+    return 0;
+}
+
 void load_any_color(u16 ix, u8 kokey) {
     col_file_data* cfn;
     s16 key;
@@ -482,9 +493,9 @@ void palCreateGhost() {
     ppl.free = 0;
     ppl.compress = 0;
     ppl.c_mode = 2;
-    ppl.formARGB = 0x5515;
+    ppl.formARGB = SDL_Swap16BE(0x1555); // stored big-endian, like the file headers it imitates
 
-    ppl.palettes = 0x1000;
+    ppl.palettes = SDL_Swap16BE(0x0010); // 16 palettes
     size = 0x2000;
     key = Pull_ramcnt_key(size, 2, 0, 1);
     adrs = Get_ramcnt_pointer(key);
@@ -496,7 +507,7 @@ void palCreateGhost() {
     ppgSetupPalChunkDir(&col3rd_w.palDC, &ppl, adrs, 0, 1);
     Push_ramcnt_key(key);
 
-    ppl.palettes = 2;
+    ppl.palettes = SDL_Swap16BE(0x0200); // 512 palettes
     size = 0x2000;
     key = Pull_ramcnt_key(size, 2, 0, 1);
     adrs = Get_ramcnt_pointer(key);

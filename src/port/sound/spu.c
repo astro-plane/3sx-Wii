@@ -2,6 +2,9 @@
 
 #include "common.h"
 #include <SDL3/SDL.h>
+#if CRS_APP_DRIVER_WII
+#include "port/sound/wii_audio.h"
+#endif
 #include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
@@ -60,7 +63,9 @@ struct SPU_Voice {
 SDL_Mutex* soundLock;
 
 static void (*timer_cb)();
+#if !CRS_APP_DRIVER_WII
 static SDL_AudioStream* stream;
+#endif
 static struct SPU_Voice voices[VOICE_COUNT];
 static u16 ram[(2 * 1024 * 1024) >> 1];
 static s16 adpcm_coefs[5][2] = {
@@ -311,6 +316,30 @@ void SPU_VoiceStart(int vnum, u32 start_addr) {
     v->nax = (v->nax + 1) & 0xfffff;
 }
 
+#if CRS_APP_DRIVER_WII
+// Called by the Wii audio thread (port/sound/wii_audio.c) for each output block. The lock is held per 192-sample
+// step, so the game thread never waits long for it.
+void SPU_Mix(short* out, int frames) {
+    // The eml voice callback runs at 250 Hz: every 192 samples at 48 kHz.
+    static int cb_timer = 192;
+
+    while (frames > 0) {
+        const int n = frames < cb_timer ? frames : cb_timer;
+        SDL_LockMutex(soundLock);
+        for (int i = 0; i < n; i++) {
+            SPU_Tick(out);
+            out += 2;
+        }
+        cb_timer -= n;
+        if (cb_timer == 0) {
+            timer_cb();
+            cb_timer = 192;
+        }
+        SDL_UnlockMutex(soundLock);
+        frames -= n;
+    }
+}
+#else
 void SPU_SDL_CB(void* user, SDL_AudioStream* stream, int additional_amount, int total_amount) {
     u32 samples_per_channel = (additional_amount / sizeof(s16)) >> 1;
     static s16 outbuf[4096] = {};
@@ -343,11 +372,14 @@ void SPU_SDL_CB(void* user, SDL_AudioStream* stream, int additional_amount, int 
 
     SDL_UnlockMutex(soundLock);
 }
+#endif
 
 static void nullcb() {}
 
 void SPU_Init(void (*cb)()) {
+#if !CRS_APP_DRIVER_WII
     SDL_AudioSpec spec;
+#endif
 
     timer_cb = cb;
     if (!cb) {
@@ -357,6 +389,9 @@ void SPU_Init(void (*cb)()) {
     memset(voices, 0, sizeof(voices));
     soundLock = SDL_CreateMutex();
 
+#if CRS_APP_DRIVER_WII
+    Wii_AudioStart();
+#else
     spec.channels = 2;
     spec.format = SDL_AUDIO_S16;
     spec.freq = 48000;
@@ -367,12 +402,19 @@ void SPU_Init(void (*cb)()) {
     }
 
     SDL_ResumeAudioStreamDevice(stream);
+#endif
 }
 
 void SPU_Upload(u32 dst, void* src, u32 size) {
     SDL_LockMutex(soundLock);
 
     memcpy(&ram[dst >> 1], src, size);
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+    // Sound banks (.bd) are PS2 ADPCM in little-endian 16-bit words, and the decoder reads SPU RAM as u16.
+    for (u32 i = 0; i < size / 2; i++) {
+        ram[(dst >> 1) + i] = __builtin_bswap16(ram[(dst >> 1) + i]);
+    }
+#endif
 
     SDL_UnlockMutex(soundLock);
 }

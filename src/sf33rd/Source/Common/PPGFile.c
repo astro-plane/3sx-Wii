@@ -18,6 +18,26 @@
 #define CODE_0(val) ((val & 0xF0) << 8) + ((val & 0xF) << 4)
 #define CODE_1(val) ((val & 0x38) << 0xA) + ((val & 7) << 5)
 
+#if CRS_APP_DRIVER_WII
+// Wii: which 16x16 blocks of each sprite texture page the game rewrote since the last upload (bit x of row y). Only those
+// blocks are copied into the texture and re-tiled for GX, instead of the whole 64-128 KB page (the PS2 did this by DMA).
+static u16 wii_tex_blocks[FL_TEXTURE_MAX][16];
+s32 flWiiRenewTextureBlocks(u32 th, const u8* staging, u32 size, const u16* blocks);
+
+static void wii_mark_blocks(u32 th, u32 off, u32 n) {
+    if (th == 0 || th > FL_TEXTURE_MAX) {
+        return;
+    }
+    const u32 x = off & 0xFF;
+    const u32 y = off >> 8;
+    for (u32 by = y / 16; by <= (y + n - 1) / 16 && by < 16; by++) {
+        for (u32 bx = x / 16; bx <= (x + n - 1) / 16 && bx < 16; bx++) {
+            wii_tex_blocks[th - 1][by] |= (u16)(1u << bx);
+        }
+    }
+}
+#endif
+
 typedef struct {
     PPGDataList* cur;
     u16 hanPal;
@@ -183,14 +203,14 @@ s32 ppgWriteQuadWithST_B(Vertex* pos, u32 col, PPGDataList* tb, s32 tix, s32 cix
     if (tix < 0) {
         texhan = ppg_w.hanTex;
     } else {
-        texhan = tb->tex->handle[tix - tb->tex->ixNum1st].b16[0];
+        texhan = tb->tex->handle[tix - tb->tex->ixNum1st].b16[TH16(0)];
 
         if (texhan == 0) {
             return 0;
         }
     }
 
-    if (tb->tex->handle[tix - tb->tex->ixNum1st].b16[1] & 0x4000) {
+    if (tb->tex->handle[tix - tb->tex->ixNum1st].b16[TH16(1)] & 0x4000) {
         if (cix < 0) {
             palhan = ppg_w.hanPal;
         } else {
@@ -217,14 +237,14 @@ s32 ppgWriteQuadWithST_B2(Vertex* pos, u32 col, PPGDataList* tb, s32 tix, s32 ci
     if (tix < 0) {
         texhan = ppg_w.hanTex;
     } else {
-        texhan = tb->tex->handle[tix - tb->tex->ixNum1st].b16[0];
+        texhan = tb->tex->handle[tix - tb->tex->ixNum1st].b16[TH16(0)];
 
         if (texhan == 0) {
             return 0;
         }
     }
 
-    if (tb->tex->handle[tix - tb->tex->ixNum1st].b16[1] & 0x4000) {
+    if (tb->tex->handle[tix - tb->tex->ixNum1st].b16[TH16(1)] & 0x4000) {
         if (cix < 0) {
             palhan = ppg_w.hanPal;
         } else {
@@ -272,8 +292,8 @@ s32 ppgWriteQuadUseTrans(Vertex* pos, u32 col, PPGDataList* tb, s32 tix, s32 cix
         }
     }
 
-    texhan = tb->tex->handle[tix - tb->tex->ixNum1st].b16[0];
-    ix_ofs = tb->tex->handle[tix - tb->tex->ixNum1st].b16[1];
+    texhan = tb->tex->handle[tix - tb->tex->ixNum1st].b16[TH16(0)];
+    ix_ofs = tb->tex->handle[tix - tb->tex->ixNum1st].b16[TH16(1)];
 
     if (texhan == 0) {
         return 0;
@@ -294,7 +314,7 @@ s32 ppgWriteQuadUseTrans(Vertex* pos, u32 col, PPGDataList* tb, s32 tix, s32 cix
 
     if (tb->tex->srcAdrs != NULL) {
         ppg = (PPGFileHeader*)(tb->tex->srcAdrs + tb->tex->offset[ix_ofs & 0xFFF]);
-        transTotal = ((ppg->transNums >> 8) & 0xFF) | ((ppg->transNums & 0xFF) << 8);
+        transTotal = SDL_Swap16BE(ppg->transNums); // big-endian file field (the hand-written swap only worked on little-endian)
 
         if (transTotal != 0) {
             tran = (u8*)&ppg[1];
@@ -379,7 +399,22 @@ s32 ppgWriteQuadUseTrans(Vertex* pos, u32 col, PPGDataList* tb, s32 tix, s32 cix
     return 1;
 }
 
+#if CRS_APP_DRIVER_WII
+unsigned long long Wii_Ticks(void);
+unsigned long long g_wii_decomp_ticks; // profiling: time spent unpacking (read by the app loop)
+unsigned g_wii_decomp_bytes;
+static ssize_t ppgDecompress_impl(s32 koCmpr, void* srcAdrs, s32 srcSize, void* dstAdrs, s32 dstSize);
 ssize_t ppgDecompress(s32 koCmpr, void* srcAdrs, s32 srcSize, void* dstAdrs, s32 dstSize) {
+    const unsigned long long t0 = Wii_Ticks();
+    const ssize_t r = ppgDecompress_impl(koCmpr, srcAdrs, srcSize, dstAdrs, dstSize);
+    g_wii_decomp_ticks += Wii_Ticks() - t0;
+    g_wii_decomp_bytes += (unsigned)dstSize;
+    return r;
+}
+static ssize_t ppgDecompress_impl(s32 koCmpr, void* srcAdrs, s32 srcSize, void* dstAdrs, s32 dstSize) {
+#else
+ssize_t ppgDecompress(s32 koCmpr, void* srcAdrs, s32 srcSize, void* dstAdrs, s32 dstSize) {
+#endif
     u8* src;
     u8* dst;
     s32 i;
@@ -677,8 +712,8 @@ s32 ppgSetupTexChunkSeqs(Texture* tch, PPGFileHeader* ppg, u8* adrs, s32 ixNum1s
     }
 
     for (i = 0; i < ixNums; i++) {
-        tch->handle[i].b16[0] = 0;
-        tch->handle[i].b16[1] = 0x8000;
+        tch->handle[i].b16[TH16(0)] = 0;
+        tch->handle[i].b16[TH16(1)] = 0x8000;
     }
 
     ppgSetupContextFromPPG(ppg, &bits);
@@ -695,10 +730,10 @@ s32 ppgSetupTexChunkSeqs(Texture* tch, PPGFileHeader* ppg, u8* adrs, s32 ixNum1s
 
     for (i = 0; i < ixNums; i++) {
         bits.ptr = adrs;
-        tch->handle[i].b16[1] = ci_flag;
-        tch->handle[i].b16[0] = flCreateTextureHandle(&bits, attribute);
+        tch->handle[i].b16[TH16(1)] = ci_flag;
+        tch->handle[i].b16[TH16(0)] = flCreateTextureHandle(&bits, attribute);
 
-        if (tch->handle[i].b16[0] == 0) {
+        if (tch->handle[i].b16[TH16(0)] == 0) {
             goto error_handler;
         }
 
@@ -710,8 +745,8 @@ s32 ppgSetupTexChunkSeqs(Texture* tch, PPGFileHeader* ppg, u8* adrs, s32 ixNum1s
 
 error_handler:
     for (i = 0; i < ixNums; i++) {
-        if (tch->handle[i].b16[0]) {
-            flReleaseTextureHandle(tch->handle[i].b16[0]);
+        if (tch->handle[i].b16[TH16(0)]) {
+            flReleaseTextureHandle(tch->handle[i].b16[TH16(0)]);
         }
     }
 
@@ -741,8 +776,8 @@ void ppgRenewDotDataSeqs(Texture* tch, u32 gix, u32* srcRam, u32 code, u32 size)
             return;
         }
 
-        if (tch->handle[ix].b16[0] != 0) {
-            tch->handle[ix].b16[1] |= 0x2000;
+        if (tch->handle[ix].b16[TH16(0)] != 0) {
+            tch->handle[ix].b16[TH16(1)] |= 0x2000;
 
             switch (size) {
             case 0x40:
@@ -831,6 +866,22 @@ void ppgRenewDotDataSeqs(Texture* tch, u32 gix, u32* srcRam, u32 code, u32 size)
 
                 break;
             }
+#if CRS_APP_DRIVER_WII
+            switch (size) {
+            case 0x40:
+            case 0x80:
+                wii_mark_blocks(tch->handle[ix].b16[TH16(0)], CODE_0(code), 8);
+                break;
+            case 0x100:
+            case 0x200:
+                wii_mark_blocks(tch->handle[ix].b16[TH16(0)], CODE_0(code), 16);
+                break;
+            case 0x400:
+            case 0x800:
+                wii_mark_blocks(tch->handle[ix].b16[TH16(0)], CODE_1(code), 32);
+                break;
+            }
+#endif
         }
     }
 }
@@ -880,13 +931,26 @@ s32 ppgRenewTexChunkSeqs(Texture* tch) {
     }
 
     for (i = 0; i < tch->total; i++) {
-        if (tch->handle[i].b16[1] & 0x2000) {
-            tch->handle[i].b16[1] &= 0xDFFF;
-            flLockTexture(NULL, tch->handle[i].b16[0], &bits, 3);
+        if (tch->handle[i].b16[TH16(1)] & 0x2000) {
+            tch->handle[i].b16[TH16(1)] &= 0xDFFF;
+#if CRS_APP_DRIVER_WII
+            {
+                const u32 th = tch->handle[i].b16[TH16(0)];
+                if (th != 0 && th <= FL_TEXTURE_MAX) {
+                    const s32 done = flWiiRenewTextureBlocks(th, (const u8*)(tch->srcAdrs + tch->srcSize * i), tch->srcSize,
+                                                             wii_tex_blocks[th - 1]);
+                    SDL_memset(wii_tex_blocks[th - 1], 0, sizeof(wii_tex_blocks[th - 1]));
+                    if (done) {
+                        continue;
+                    }
+                }
+            }
+#endif
+            flLockTexture(NULL, tch->handle[i].b16[TH16(0)], &bits, 3);
             dstRam = bits.ptr;
             srcRam = (s32*)(tch->srcAdrs + tch->srcSize * i);
             SDL_memmove(dstRam, srcRam, tch->srcSize);
-            flUnlockTexture(tch->handle[i].b16[0]);
+            flUnlockTexture(tch->handle[i].b16[TH16(0)]);
         }
     }
 
@@ -924,8 +988,8 @@ s32 ppgSetupTexChunk_1st(Texture* tch, u8* adrs, ssize_t size, s32 ixNum1st, s32
     }
 
     for (i = 0; i < ixNums; i++) {
-        tch->handle[i].b16[0] = 0;
-        tch->handle[i].b16[1] = 0x8000;
+        tch->handle[i].b16[TH16(0)] = 0;
+        tch->handle[i].b16[TH16(1)] = 0x8000;
     }
 
     ofs = 0;
@@ -997,16 +1061,16 @@ s32 ppgSetupTexChunk_2nd(Texture* tch, s32 ixNum) {
     }
 
     hnof = tch->handle + (ixNum - tch->ixNum1st);
-    hnof->b16[1] = tch->accnum++;
+    hnof->b16[TH16(1)] = tch->accnum++;
 
     if (tch->srcAdrs == NULL) {
         flLogOut("ppgSetupTexChunk_2nd: Texture data is NULL");
     }
 
-    ppg = (PPGFileHeader*)(tch->srcAdrs + tch->offset[hnof->b16[1]]);
+    ppg = (PPGFileHeader*)(tch->srcAdrs + tch->offset[hnof->b16[TH16(1)]]);
 
     if ((ppg->pixel & 3) < 2) {
-        hnof->b16[1] |= 0x4000;
+        hnof->b16[TH16(1)] |= 0x4000;
     }
 
     return tch->accnum;
@@ -1032,7 +1096,7 @@ s32 ppgSetupTexChunk_3rd(Texture* tch, s32 ixNum, u32 attribute) {
 
     hnof = tch->handle + (ixNum - tch->ixNum1st);
 
-    if (hnof->b16[0]) {
+    if (hnof->b16[TH16(0)]) {
         return 1;
     }
 
@@ -1040,7 +1104,7 @@ s32 ppgSetupTexChunk_3rd(Texture* tch, s32 ixNum, u32 attribute) {
         flLogOut("ppgSetupTexChunk_3rd: Texture chunk data is NULL");
     }
 
-    ppg = (PPGFileHeader*)(tch->srcAdrs + (tch->offset[hnof->b16[1] & 0xFFF]));
+    ppg = (PPGFileHeader*)(tch->srcAdrs + (tch->offset[hnof->b16[TH16(1)] & 0xFFF]));
     ppgSetupContextFromPPG(ppg, &bits);
     koCmpr = ppg->compress & 3;
     cmpSize = (u16)SDL_Swap16BE(ppg->transNums) * 3 + 0x10;
@@ -1059,10 +1123,10 @@ s32 ppgSetupTexChunk_3rd(Texture* tch, s32 ixNum, u32 attribute) {
 
     ppgChangeDataEndian(mltAdrs, mltSize, ppg->pixel & 4, ppg->formARGB == 0x8888, bits.bitdepth);
     bits.ptr = mltAdrs;
-    hnof->b16[0] = flCreateTextureHandle(&bits, attribute);
+    hnof->b16[TH16(0)] = flCreateTextureHandle(&bits, attribute);
     ppgPushDecBuff(mltAdrs);
 
-    if (hnof->b16[0] == 0) {
+    if (hnof->b16[TH16(0)] == 0) {
         flLogOut("ppgSetupTexChunk_3rd: Failed to acquire texture handle");
     }
 
@@ -1316,32 +1380,32 @@ s32 ppgReleaseTextureHandle(Texture* tch, s32 ixNum) {
 
     if (ixNum < 0) {
         for (i = 0; i < tch->total; i++) {
-            han = tch->handle[i].b16[0];
+            han = tch->handle[i].b16[TH16(0)];
 
             if (han) {
                 flReleaseTextureHandle(han);
             }
 
-            tch->handle[i].b16[0] = 0;
+            tch->handle[i].b16[TH16(0)] = 0;
 
             if (tch->flags & 0x80) {
-                tch->handle[i].b16[1] = 0;
+                tch->handle[i].b16[TH16(1)] = 0;
             }
         }
     } else {
         ix = ixNum - tch->ixNum1st;
 
         if ((ix >= 0) && (ix < tch->total)) {
-            han = tch->handle[ix].b16[0];
+            han = tch->handle[ix].b16[TH16(0)];
 
             if (han) {
                 flReleaseTextureHandle(han);
             }
 
-            tch->handle[ix].b16[0] = 0;
+            tch->handle[ix].b16[TH16(0)] = 0;
 
             if (tch->flags & 0x80) {
-                tch->handle[ix].b16[1] = 0;
+                tch->handle[ix].b16[TH16(1)] = 0;
             }
         }
     }
@@ -1357,7 +1421,7 @@ s32 ppgCheckTextureDataBe(Texture* tch) {
     }
 
     for (i = 0; i < tch->total; i++) {
-        if (tch->handle[i].b16[0]) {
+        if (tch->handle[i].b16[TH16(0)]) {
             break;
         }
     }
@@ -1426,7 +1490,7 @@ s32 ppgGetUsingTextureHandle(Texture* tch, s32 ixNums) {
     if (ixNums < 0 || ixNums >= tch->textures) {
         return 0;
     } else {
-        return tch->handle[ixNums].b16[0];
+        return tch->handle[ixNums].b16[TH16(0)];
     }
 }
 
@@ -1477,7 +1541,7 @@ s32 ppgCheckTextureNumber(Texture* tex, s32 num) {
         return 0;
     }
 
-    if (tex->handle[ix].b16[0]) {
+    if (tex->handle[ix].b16[TH16(0)]) {
         return 1;
     }
 

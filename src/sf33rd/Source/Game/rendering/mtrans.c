@@ -23,6 +23,12 @@
 
 #include <SDL3/SDL.h>
 
+#if CRS_APP_DRIVER_WII
+extern int g_wii_drawtrace;
+static int wii_chip_rejected;
+#endif
+
+
 #define PRIO_BASE_SIZE 128
 
 typedef struct {
@@ -1570,6 +1576,14 @@ void seqsAfterProcess() {
     s32 i;
     u32 keep = 0;
     u32 val = 0;
+#if CRS_APP_DRIVER_WII
+    if (g_wii_drawtrace) {
+        int skipped = 0;
+        for (i = 0; i < seqs_w.sprTotal; i++) skipped += !seqs_w.up[seqs_w.chip[i].id];
+        SDL_Log("[OBJ] chips stored=%d offscreen=%d not-up=%d", (int)seqs_w.sprTotal, wii_chip_rejected, skipped);
+    }
+    wii_chip_rejected = 0;
+#endif
 
     if (seqs_w.sprTotal == 0) {
         return;
@@ -1614,6 +1628,12 @@ s32 seqsStoreChip(f32 x, f32 y, s32 w, s32 h, s32 gix, s32 code, s32 attr, s32 a
     njCalcPoint(NULL, &chip->v[1], &chip->v[1]);
 
     if ((chip->v[0].x >= 384.0f) || (chip->v[1].x < 0.0f) || (chip->v[0].y >= 224.0f) || (chip->v[1].y < 0.0f)) {
+#if CRS_APP_DRIVER_WII
+        if (g_wii_drawtrace && wii_chip_rejected < 20)
+            SDL_Log("[OBJ] chip offscreen in (%.0f,%.0f %dx%d) out (%.0f,%.0f)-(%.0f,%.0f)", x, y, w, h, chip->v[0].x,
+                    chip->v[0].y, chip->v[1].x, chip->v[1].y);
+        wii_chip_rejected++;
+#endif
         return 1;
     }
 
@@ -2074,7 +2094,7 @@ void mlt_obj_trans_init(MultiTexture* mt, s32 mode, u8* adrs) {
 
     ppg.width = ppg.height = 16;
     ppg.compress = 0;
-    ppg.formARGB = 0x1555;
+    ppg.formARGB = SDL_Swap16BE(0x5515); // read back through SDL_Swap16BE; keep the PC value on any byte order
     ppg.transNums = 0;
     mt->texList.tex = &mt->tex;
 

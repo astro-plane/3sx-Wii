@@ -22,8 +22,9 @@
 #include "sf33rd/Source/Game/stage/bg.h"
 #include "sf33rd/Source/Game/system/sysdir.h"
 
-#define LO_2_BYTES(_val) (((s16*)&_val)[0])
-#define HI_2_BYTES(_val) (((s16*)&_val)[1])
+// Low/high 16 bits of a 32-bit value by arithmetic, so it works on either byte order.
+#define LO_2_BYTES(_val) ((s16)((u32)(_val) & 0xFFFF))
+#define HI_2_BYTES(_val) ((s16)((u32)(_val) >> 16))
 #define WK_AS_PLW ((PLW*)wk)
 
 u16 att_req = 0;
@@ -83,7 +84,12 @@ void set_char_move_init(WORK* wk, s16 koc, s16 index) {
 }
 
 void setupCharTableData(WORK* wk, s32 clr, s32 info) {
+#if CRS_BIG_ENDIAN
+    // On big-endian cg_type is the last byte of its word, so start from the word's first member.
+    u32* dst = (u32*)&wk->cg_se;
+#else
     u32* dst = (u32*)&wk->cg_type;
+#endif
     u32* src;
     s32 i;
 

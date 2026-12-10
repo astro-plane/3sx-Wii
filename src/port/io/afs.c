@@ -1,3 +1,4 @@
+#if !CRS_APP_DRIVER_WII
 #include "port/io/afs.h"
 #include "common.h"
 
@@ -304,3 +305,4 @@ void AFS_Close(AFSHandle handle) {
 AFSReadState AFS_GetState(AFSHandle handle) {
     return requests[handle].state;
 }
+#endif // !CRS_APP_DRIVER_WII

@@ -1,0 +1,56 @@
+# Wii build of 3SX. See docs/WII.md.
+# Run from the repository root:   make -f Makefile.wii          (output: build-wii/boot.dol)
+# Needs devkitPro with devkitPPC, libogc and libfat (DEVKITPPC and DEVKITPRO set).
+ifeq ($(strip $(DEVKITPPC)),)
+$(error DEVKITPPC is not set)
+endif
+SRC     := src
+OUT     := build-wii
+CXX     := $(DEVKITPPC)/bin/powerpc-eabi-g++
+CC      := $(DEVKITPPC)/bin/powerpc-eabi-gcc
+ELF2DOL := $(DEVKITPRO)/tools/bin/elf2dol
+MACHDEP := -DGEKKO -mrvl -mcpu=750 -meabi -mhard-float
+OPT     ?= -O2
+LIBINC  := -I$(DEVKITPRO)/libogc/include -I$(DEVKITPRO)/portlibs/ppc/include
+# Shared Astro Arcade code (USB pad, MEM2 allocator, launcher hand-off), vendored in src/platform/app/wii/vendor.
+VENDOR_DIR ?= $(SRC)/platform/app/wii/vendor
+ASTROPAD_DIR ?= $(VENDOR_DIR)
+MEM2_SRC ?= $(VENDOR_DIR)/mem2_c.cpp
+
+DEFS    := -DCRS_APP_DRIVER_WII=1 -DCRS_VIDEO_DRIVER_WII=1 -DCRS_INPUT_DRIVER_WII=1 -DRELEASE
+COMMON  := $(OPT) -g -fsigned-char -fno-strict-aliasing -ffp-contract=off -w $(MACHDEP) $(DEFS) $(LIBINC)
+INCS    := -I$(SRC)/platform/app/wii/compat -I$(SRC) -I$(SRC)/sdk
+CFLAGS  := -std=gnu2x $(COMMON) $(INCS)
+CXXFLAGS := -std=gnu++20 $(COMMON)
+LDFLAGS := -g $(MACHDEP) -L$(DEVKITPRO)/libogc/lib/wii -L$(DEVKITPRO)/portlibs/ppc/lib \
+           -Wl,--wrap=malloc -Wl,--wrap=free -Wl,--wrap=calloc -Wl,--wrap=realloc
+LIBS    := -lfat -lwiiuse -lbte -logc -lz -lm
+
+# Everything except: PC/PSP drivers, ImGui, tests, netplay, SDL-only config/audio/storage code.
+EXCLUDE_DIRS := $(SRC)/imgui $(SRC)/test $(SRC)/port/sdl $(SRC)/platform/app/sdl $(SRC)/platform/app/psp \
+                $(SRC)/platform/video/sdl_gpu $(SRC)/platform/video/sdl_generic $(SRC)/platform/video/opengl \
+                $(SRC)/platform/video/psp $(SRC)/platform/input $(SRC)/platform/netplay
+EXCLUDE_FILES := $(SRC)/port/config/config.c $(SRC)/port/config/keymap.c \
+                 $(SRC)/port/sound/adx.c $(SRC)/port/sound/adx_decoder.c \
+                 $(SRC)/port/resources.c $(SRC)/port/paths.c $(SRC)/port/io/cache.c $(SRC)/port/io/afs.c \
+                 $(SRC)/sf33rd/Source/PS2/mc/savesub.c \
+                 $(SRC)/arcade/arcade_char_data.c $(SRC)/arcade/rom/rom.c
+ALL_C   := $(shell find $(SRC) -name '*.c')
+FILTER  := $(foreach d,$(EXCLUDE_DIRS),$(d)/%) $(EXCLUDE_FILES)
+GAME_C  := $(filter-out $(FILTER),$(ALL_C))
+OBJS    := $(patsubst %.c,$(OUT)/%.o,$(GAME_C)) $(OUT)/mem2_c.o $(OUT)/wii_input.o
+
+all: $(OUT)/boot.dol
+$(OUT)/%.o: %.c
+	@mkdir -p $(dir $@) && echo CC $(notdir $<) && $(CC) $(CFLAGS) -MMD -c $< -o $@
+$(OUT)/mem2_c.o: $(MEM2_SRC)
+	@mkdir -p $(dir $@) && echo CXX mem2_c.cpp && $(CXX) $(CXXFLAGS) -MMD -c $< -o $@
+$(OUT)/wii_input.o: $(SRC)/platform/app/wii/wii_input.cpp
+	@mkdir -p $(dir $@) && echo CXX wii_input.cpp && $(CXX) $(CXXFLAGS) -I$(ASTROPAD_DIR) -MMD -c $< -o $@
+$(OUT)/3sx.elf: $(OBJS)
+	@echo LINK && $(CXX) $(LDFLAGS) $(OBJS) $(LIBS) -o $@
+$(OUT)/boot.dol: $(OUT)/3sx.elf
+	@$(ELF2DOL) $< $@ && ls -l $@
+clean:
+	rm -rf $(OUT)
+-include $(shell find $(OUT) -name '*.d' 2>/dev/null)

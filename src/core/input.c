@@ -4,6 +4,8 @@
 #include "platform/input/sdl/sdl_pad.h"
 #elif CRS_INPUT_DRIVER_STATCHECK
 #include "platform/input/statcheck/statcheck_input.h"
+#elif CRS_INPUT_DRIVER_WII
+#include "platform/app/wii/wii_input.h"
 #endif
 
 bool Input_IsGamepadConnected(int id) {
@@ -11,6 +13,8 @@ bool Input_IsGamepadConnected(int id) {
     return SDLPad_IsGamepadConnected(id);
 #elif CRS_INPUT_DRIVER_STATCHECK
     return StatcheckInput_IsGamepadConnected(id);
+#elif CRS_INPUT_DRIVER_WII
+    return WiiInput_IsGamepadConnected(id);
 #else
     return false;
 #endif
@@ -21,6 +25,8 @@ void Input_GetButtonState(int id, Input_ButtonState* state) {
     SDLPad_GetButtonState(id, state);
 #elif CRS_INPUT_DRIVER_STATCHECK
     StatcheckInput_GetButtonState(id, state);
+#elif CRS_INPUT_DRIVER_WII
+    WiiInput_GetButtonState(id, state);
 #endif
 }
 

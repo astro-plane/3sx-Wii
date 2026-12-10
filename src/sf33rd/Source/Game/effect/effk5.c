@@ -26,6 +26,18 @@ typedef struct {
 
 typedef union {
     u32 swi;
+#if __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+    struct {
+        u16 h;
+        u16 l;
+    } sws;
+    struct {
+        u8 hh;
+        u8 h;
+        u8 l;
+        u8 ll;
+    } swc;
+#else
     struct {
         u16 l;
         u16 h;
@@ -36,6 +48,7 @@ typedef union {
         u8 h;
         u8 hh;
     } swc;
+#endif
 } MVSW;
 
 const s16 lookup_index[10] = { 0, 0, 0, 0, 1, 1, 1, 1, 0xFFFF, 0xFFFF };

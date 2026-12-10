@@ -116,18 +116,51 @@ static void distributeScratchPadAddress() {
     tpu_free = (TexturePoolUsed*)tpu_free_mem;
 }
 
+#if CRS_APP_DRIVER_WII
+#define INIT_STEP(msg) SDL_Log("Main_Init: " msg)
+#else
+#define INIT_STEP(msg)
+#endif
+
+#if CRS_APP_DRIVER_WII
+void Wii_FixupCharTables(void);
+void Wii_FixupExchangeTables(void);
+void Wii_FixupSoundTables(void);
+#endif
+
 void Main_Init() {
+#if CRS_APP_DRIVER_WII
+    Wii_FixupCharTables();
+    Wii_FixupExchangeTables();
+    Wii_FixupSoundTables();
+#endif
+    INIT_STEP("Arcade_Init");
     Arcade_Init();
-    flInitialize();
+    INIT_STEP("flInitialize");
+    const s32 fl_ok = flInitialize();
+#if CRS_APP_DRIVER_WII
+    SDL_Log("Main_Init: flInitialize returned %d", (int)fl_ok);
+#else
+    (void)fl_ok;
+#endif
+    INIT_STEP("flSetRenderState");
     flSetRenderState(FLRENDER_BACKCOLOR, 0);
     system_init_level = 0;
+    INIT_STEP("ppgWorkInitializeApprication");
     ppgWorkInitializeApprication();
+    INIT_STEP("distributeScratchPadAddress");
     distributeScratchPadAddress();
+    INIT_STEP("njdp2d_init");
     njdp2d_init();
+    INIT_STEP("njUserInit");
     njUserInit();
+    INIT_STEP("palCreateGhost");
     palCreateGhost();
+    INIT_STEP("ppgMakeConvTableTexDC");
     ppgMakeConvTableTexDC();
+    INIT_STEP("appSetupBasePriority");
     appSetupBasePriority();
+    INIT_STEP("done");
 }
 
 void Main_Finish() {
@@ -136,13 +169,55 @@ void Main_Finish() {
 
 // Iteration
 
+#if CRS_APP_DRIVER_WII
+int g_wii_trace = 0;
+
+// Logs the game's task table and mode variables whenever they change (one synced line per change).
+void Wii_LogGameState(unsigned long frame) {
+    static unsigned long last_sig = 0;
+    static unsigned last_sw = 0xFFFFFFFFu;
+    {
+        const unsigned sw = ((unsigned)p1sw_0 << 16) | (unsigned)p2sw_0;
+        if (sw != last_sw && wii_log_sync) { // per-press logging only during start-up
+            last_sw = sw;
+            SDL_Log("[PAD] frame %lu game p1sw_0=0x%04x p2sw_0=0x%04x", frame, (unsigned)p1sw_0, (unsigned)p2sw_0);
+        }
+    }
+    unsigned long sig = (unsigned long)Play_Mode * 31u + (unsigned long)Mode_Type * 17u + (unsigned long)Game_pause;
+    int i;
+    for (i = 0; i < 4; i++) sig = sig * 257u + G_No[i] + 3u * S_No[i] + 7u * E_No[i] + 11u * C_No[i] + 13u * D_No[i] + 17u * M_No[i];
+    for (i = 0; i < 11; i++) {
+        sig = sig * 131u + task[i].condition;
+        sig = sig * 131u + task[i].r_no[0] + 7u * task[i].r_no[1] + 13u * task[i].r_no[2] + 29u * task[i].r_no[3];
+    }
+    if (sig == last_sig) return;
+    last_sig = sig;
+    SDL_Log("[STATE] frame %lu Play_Mode=%d Mode_Type=%d pause=%d", frame, (int)Play_Mode, (int)Mode_Type, (int)Game_pause);
+    SDL_Log("[STATE]   G_No=%d,%d,%d,%d S_No=%d,%d,%d,%d E_No=%d,%d,%d,%d C_No=%d,%d,%d,%d M_No=%d,%d,%d,%d Select_Timer=%d",
+            G_No[0], G_No[1], G_No[2], G_No[3], S_No[0], S_No[1], S_No[2], S_No[3], E_No[0], E_No[1], E_No[2], E_No[3],
+            C_No[0], C_No[1], C_No[2], C_No[3], M_No[0], M_No[1], M_No[2], M_No[3], (int)Select_Timer);
+    for (i = 0; i < 11; i++) {
+        if (task[i].condition)
+            SDL_Log("[STATE]   task %d cond=%d r_no=%d,%d,%d,%d fn=%p", i, (int)task[i].condition, task[i].r_no[0],
+                    task[i].r_no[1], task[i].r_no[2], task[i].r_no[3], (void*)task[i].func_adrs);
+    }
+}
+#endif
+
+
 static void cpLoopTask() {
     for (int i = 0; i < 11; i++) {
         struct _TASK* task_ptr = &task[i];
 
         switch (task_ptr->condition) {
         case 1:
+#if CRS_APP_DRIVER_WII
+            if (g_wii_trace) SDL_Log("[TASK] %d run %p", i, (void*)task_ptr->func_adrs);
+#endif
             task_ptr->func_adrs(task_ptr);
+#if CRS_APP_DRIVER_WII
+            if (g_wii_trace) SDL_Log("[TASK] %d ok", i);
+#endif
             break;
 
         case 2:

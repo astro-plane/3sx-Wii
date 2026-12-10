@@ -23,6 +23,7 @@ u32 flPS2GetTextureSize(u32 format, s32 dw, s32 dh, s32 bnum);
 s32 flPS2LockTexture(Rect* /* unused */, FLTexture* lpflTexture, plContext* lpcontext, u32 flag, s32 /* unused */);
 s32 flPS2UnlockTexture(FLTexture*);
 
+
 u32 flCreateTextureHandle(plContext* bits, u32 flag) {
     FLTexture* lpflTexture;
     u32 th = flPS2GetTextureHandle();
@@ -275,6 +276,54 @@ s32 flReleasePaletteHandle(u32 palette_handle) {
     SDL_zerop(lpflPalette);
     return 1;
 }
+
+#if CRS_APP_DRIVER_WII
+void WiiRenderer_UpdateTextureBlocks(unsigned int th, const unsigned short* blocks, int rows);
+
+// Copy only the changed 16x16 blocks of a sprite page from the game's staging copy into the texture, and have the renderer
+// re-tile just those blocks. Returns 0 when this texture does not fit the fast path (the caller then copies the whole page).
+s32 flWiiRenewTextureBlocks(u32 th, const u8* staging, u32 size, const u16* blocks) {
+    if (th == 0 || th > FL_TEXTURE_MAX) {
+        return 0;
+    }
+    FLTexture* t = &flTexture[th - 1];
+    if (!t->be_flag || t->mem_handle == 0 || t->wkVram != NULL || t->width != 256 || (t->height & 15) != 0 ||
+        t->height > 256 || (t->format != 19 && t->format != 2)) {
+        return 0;
+    }
+    const u32 bpp = (t->format == 19) ? 1 : 2;
+    if (size != 256u * (u32)t->height * bpp) {
+        return 0;
+    }
+    const int rows = t->height / 16;
+    u16 any = 0;
+    for (int by = 0; by < rows; by++) {
+        any |= blocks[by];
+    }
+    if (any == 0) {
+        return 0;
+    }
+    u8* buf = flPS2GetSystemBuffAdrs(t->mem_handle);
+    const u32 stride = 256 * bpp;
+    for (int by = 0; by < rows; by++) {
+        const u16 bits = blocks[by];
+        if (bits == 0) {
+            continue;
+        }
+        for (int bx = 0; bx < 16; bx++) {
+            if (!(bits & (1u << bx))) {
+                continue;
+            }
+            for (int r = 0; r < 16; r++) {
+                const u32 o = (u32)(by * 16 + r) * stride + (u32)bx * 16 * bpp;
+                memcpy(buf + o, staging + o, 16 * bpp);
+            }
+        }
+    }
+    WiiRenderer_UpdateTextureBlocks(th, blocks, rows);
+    return 1;
+}
+#endif
 
 s32 flLockTexture(Rect* lprect, u32 th, plContext* lpcontext, u32 flag) {
     FLTexture* lpflTexture = &flTexture[th - 1];

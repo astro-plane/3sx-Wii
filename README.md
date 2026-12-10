@@ -44,6 +44,10 @@ To track progress towards version 1.0 check our [1.0 milestone](https://github.c
 
 3. (Optional) Edit [config](docs/config.md) to adjust various settings to your liking.
 
+## Wii port
+
+This fork adds a native Nintendo Wii build: GX renderer, full sound and music, 60 fps. See [docs/WII.md](docs/WII.md) for how to build and install it, and how the port works.
+
 ## Documentation
 
 All documentation (including the build guide) can be found in [docs](docs) folder.

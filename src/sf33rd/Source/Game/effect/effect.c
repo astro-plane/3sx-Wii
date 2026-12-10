@@ -29,6 +29,24 @@ void move_effect_work(s16 index) {
 
     exec_tm[index] += 1;
 
+#if CRS_APP_DRIVER_WII
+    {
+        extern int g_wii_drawtrace;
+        if (g_wii_drawtrace) {
+            int cnt = 0;
+            char ids[160];
+            int len = 0;
+            ids[0] = 0;
+            for (s16 k = head_ix[index]; k != -1 && cnt < 200; k = ((WORK*)frw[k])->behind) {
+                if (cnt < 24 && len < 140)
+                    len += SDL_snprintf(ids + len, sizeof(ids) - len, "%d ", (int)((WORK*)frw[k])->id);
+                cnt++;
+            }
+            SDL_Log("[OBJ] effect list %d count=%d free=%d ids: %s", (int)index, cnt, (int)frwctr, ids);
+        }
+    }
+#endif
+
     for (curr_ix = head_ix[index]; curr_ix != -1; curr_ix = next_ix) {
         c_addr = (WORK*)frw[curr_ix];
         next_ix = c_addr->behind;

@@ -48,6 +48,9 @@ static s32 system_work_init() {
 
     SDL_zero(flPs2State);
     temp = SDL_malloc(0x1800000);
+#if CRS_APP_DRIVER_WII
+    SDL_Log("system_work_init: malloc(24 MB) = %p", temp);
+#endif
 
     if (temp == NULL) {
         return 0;

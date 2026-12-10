@@ -7,10 +7,25 @@
 
 #include <stdbool.h>
 
+// Several types below overlay a 32-bit value with two 16-bit halves (or four bytes). The game relies on
+// the little-endian layout (first member = low part), so big-endian builds list the members in reverse.
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+#define CRS_BIG_ENDIAN 1
+#else
+#define CRS_BIG_ENDIAN 0
+#endif
+
+#if CRS_BIG_ENDIAN
+typedef struct {
+    s16 h;
+    s16 l;
+} LoHi16;
+#else
 typedef struct {
     s16 l;
     s16 h;
 } LoHi16;
+#endif
 
 typedef union {
     s32 sp;
@@ -68,10 +83,17 @@ typedef struct {
     u16 haix;
     union {
         u16 full;
+#if CRS_BIG_ENDIAN
+        struct {
+            u8 mv;
+            u8 bx;
+        } half;
+#else
         struct {
             u8 bx;
             u8 mv;
         } half;
+#endif
     } mf;
     u16 caix;
     u16 cuix;
@@ -149,10 +171,17 @@ typedef struct {
 } CatchTable;
 
 typedef struct {
+#if CRS_BIG_ENDIAN // two u32 words in the character tables; fields reversed inside each word
+    s16 koc;
+    u16 code;
+    s16 pat;
+    s16 ix;
+#else
     u16 code;
     s16 koc;
     s16 ix;
     s16 pat;
+#endif
 } UNK11;
 
 typedef struct {
@@ -168,10 +197,17 @@ typedef struct {
 
 typedef union {
     s32 cal;
+#if CRS_BIG_ENDIAN
+    struct {
+        s16 pos;
+        s16 low;
+    } disp;
+#else
     struct {
         s16 low;
         s16 pos;
     } disp;
+#endif
 } XY;
 
 typedef struct {
@@ -302,6 +338,34 @@ typedef struct {
     s16 char_index;
     s16 current_colcd;
 
+    // These 8 words are filled by copying u32 words out of the character tables (setupCharTableData), so on
+    // big-endian every word's fields are listed in reverse order (the data words are swapped once on load).
+#if CRS_BIG_ENDIAN
+    u8 kind_of_waza;
+    u8 pat_status;
+    s16 cgd_type;
+    u8 sp_tech_id;
+    u8 total_att_set;
+    u8 total_paring;
+    u8 hit_range;
+
+    u16 cg_se;
+    u8 cg_ctr;
+    u8 cg_type;
+    u16 cg_number;
+    u16 cg_olc_ix;
+    s16 cg_att_ix;
+    u16 cg_hit_ix;
+    u8 cg_eftype;
+    u8 cg_effect;
+    u8 cg_cancel;
+    u8 cg_extdat;
+    u16 cg_rival;
+    u16 cg_zoom;
+    u8 cg_status;
+    u8 cg_next_ix;
+    u16 cg_add_xy;
+#else
     s16 cgd_type;
     u8 pat_status;
     u8 kind_of_waza;
@@ -326,6 +390,7 @@ typedef struct {
     u16 cg_add_xy;
     u8 cg_next_ix;
     u8 cg_status;
+#endif
 
     s16 cg_wca_ix;
     s16 cg_jphos;
@@ -397,10 +462,17 @@ typedef struct {
     u16 attack_num;
     u16 uketa_att[4];
     union {
+#if CRS_BIG_ENDIAN
+        struct {
+            u8 effect;
+            u8 player;
+        } hit;
+#else
         struct {
             u8 player;
             u8 effect;
         } hit;
+#endif
         u16 hit_flag;
     } hf;
     s16 hit_mark_x;
@@ -1054,10 +1126,17 @@ typedef struct {
     u8 freq;
 } PULPARA;
 
+#if CRS_BIG_ENDIAN
+typedef struct {
+    u16 hi;
+    u16 low;
+} PUL_UNI_HILO;
+#else
 typedef struct {
     u16 low;
     u16 hi;
 } PUL_UNI_HILO;
+#endif
 
 typedef union {
     s32 cal;
@@ -1270,6 +1349,13 @@ typedef union {
     u8 b8[4];
 } TextureHandle;
 
+// TextureHandle.b16[0] is the LOW half on little-endian; on big-endian that is element 1.
+#if CRS_BIG_ENDIAN
+#define TH16(i) ((i) ^ 1)
+#else
+#define TH16(i) (i)
+#endif
+
 typedef struct {
     s8 be;
     u8 flags;
@@ -1349,16 +1435,32 @@ typedef struct {
 
 typedef union {
     u32 color;
+#if CRS_BIG_ENDIAN
+    struct {
+        s16 v;
+        s16 u;
+    } tex;
+#else
     struct {
         s16 u;
         s16 v;
     } tex;
+#endif
+#if CRS_BIG_ENDIAN
+    struct {
+        u8 a;
+        u8 r;
+        u8 g;
+        u8 b;
+    } argb;
+#else
     struct {
         u8 b;
         u8 g;
         u8 r;
         u8 a;
     } argb;
+#endif
 } PAL_CURSOR_COL;
 
 typedef struct {
@@ -1375,12 +1477,21 @@ typedef struct {
 
 typedef union {
     s32 full;
+#if CRS_BIG_ENDIAN
+    struct {
+        u8 A;
+        u8 R;
+        u8 G;
+        u8 B;
+    } rgb;
+#else
     struct {
         u8 B;
         u8 G;
         u8 R;
         u8 A;
     } rgb;
+#endif
 } OPTW_Color;
 
 typedef struct {
@@ -1447,10 +1558,17 @@ typedef struct {
 
 typedef union {
     u32 code;
+#if CRS_BIG_ENDIAN
+    struct {
+        u16 group;
+        u16 offset;
+    } parts;
+#else
     struct {
         u16 offset;
         u16 group;
     } parts;
+#endif
 } PatternCode;
 
 typedef struct {
@@ -1636,10 +1754,17 @@ typedef struct {
 typedef struct {
     union {
         s32 cal;
+#if CRS_BIG_ENDIAN
+        struct {
+            s16 hi;
+            s16 low;
+        } dex;
+#else
         struct {
             s16 low;
             s16 hi;
         } dex;
+#endif
     } in;
     s32 speed;
 } BGMFade;
@@ -1885,10 +2010,17 @@ typedef struct {
 typedef struct {
     union {
         s32 cal;
+#if CRS_BIG_ENDIAN
+        struct {
+            s16 pos;
+            u16 low;
+        } disp;
+#else
         struct {
             u16 low;
             s16 pos;
         } disp;
+#endif
     } iw[2];
 } Ideal_W;
 
@@ -2012,10 +2144,17 @@ typedef union {
 typedef struct {
     union {
         u16 results;
+#if CRS_BIG_ENDIAN
+        struct {
+            s8 cat_result;
+            s8 att_result;
+        } ca;
+#else
         struct {
             s8 att_result;
             s8 cat_result;
         } ca;
+#endif
     } flag;
     u8 my_att;
     u8 dm_body;
@@ -2165,13 +2304,26 @@ typedef struct {
 } GillEffData;
 
 typedef union {
+#if CRS_BIG_ENDIAN
     struct {
         s32 xx;
     } s;
+#else
+    struct {
+        s32 xx;
+    } s;
+#endif
+#if CRS_BIG_ENDIAN
+    struct {
+        s16 xh;
+        s16 xl;
+    } o;
+#else
     struct {
         s16 xl;
         s16 xh;
     } o;
+#endif
 } SEA_WORK;
 
 #endif

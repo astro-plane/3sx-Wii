@@ -6705,3 +6705,25 @@ u32 _ef13_att_box[] = {
 
 u32 _ef13_cat_box[] = { 0x0, 0x0 };
 u32 _ef13_cau_box[] = { 0x0, 0x0 };
+
+#if __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+// These tables were generated from little-endian bytes as u32 literals but are read as 16-bit (or 8-bit) arrays.
+// On big-endian the halves (or bytes) of each word are in the wrong order: put them back once at startup.
+static void wii_rot16(u32* a, unsigned n) { for (unsigned i = 0; i < n; i++) a[i] = (a[i] << 16) | (a[i] >> 16); }
+static void wii_bswap(u32* a, unsigned n) { for (unsigned i = 0; i < n; i++) a[i] = __builtin_bswap32(a[i]); }
+#define WII_ROT16(arr) wii_rot16(arr, sizeof(arr) / sizeof(arr[0]))
+#define WII_BSWAP(arr) wii_bswap(arr, sizeof(arr) / sizeof(arr[0]))
+
+void Wii_FixupCharTables(void) {
+    WII_ROT16(_ef13_stepxy_table);   // s16 pairs
+    WII_ROT16(_ef13_movexy_table);
+    WII_ROT16(_ef13_hit_ix_table);   // UNK_0: u16 fields
+    WII_ROT16(_ef13_body_box);
+    WII_ROT16(_ef13_hand_box);
+    WII_ROT16(_ef13_hos_box);
+    WII_ROT16(_ef13_att_box);
+    WII_ROT16(_ef13_cat_box);
+    WII_ROT16(_ef13_cau_box);
+    WII_BSWAP(_ef13_catt_table);     // UNK_7: all u8
+}
+#endif

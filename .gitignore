@@ -27,3 +27,7 @@ dump
 # LLMs
 
 .mcp.json
+
+# Wii build
+build-wii
+*.bak_*
